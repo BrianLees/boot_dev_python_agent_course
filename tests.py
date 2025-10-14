@@ -1,4 +1,5 @@
 from functions.get_files_info import get_files_info
+from functions.write_file import write_file
 
 
 def output_results(directory, output):
@@ -13,7 +14,12 @@ def output_results(directory, output):
     print("")
 
 
-def test():
+def output_write_results(output):
+    print(f"{output}")
+    print("")
+
+
+def test_get_files():
     test1 = get_files_info("calculator", ".")
     output_results(".", test1)
 
@@ -27,5 +33,14 @@ def test():
     output_results("../", test4)
 
 
+def test_write_files():
+    output_write_results(write_file("calculator", "lorem.txt",
+                                    "wait, this isn't lorem ipsum"))
+    output_write_results(write_file("calculator", "pkg/morelorem.txt",
+                                    "lorem ipsum dolor sit amet"))
+    output_write_results(write_file("calculator", "/tmp/temp.txt",
+                                    "this should not be allowed"))
+
+
 if __name__ == "__main__":
-    test()
+    test_write_files()
