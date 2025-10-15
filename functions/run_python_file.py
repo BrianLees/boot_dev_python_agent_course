@@ -15,7 +15,8 @@ def run_python_file(working_directory, file_path, args=[]):
     if not os.path.isfile(absolute_path):
         return f'Error: File not found or is not a regular file: "{file_path}"'
 
-    if file_path.split('.')[-1] != "py":
+    # if file_path.split('.')[-1] != "py":
+    if not file_path.endswith(".py"):
         return f'Error: "{file_path}" is not a Python file.'
 
     try:
@@ -24,7 +25,7 @@ def run_python_file(working_directory, file_path, args=[]):
 
         if finish is None:
             return "No output produced."
-        if finish.returncode > 0:
+        if finish.returncode != 0:
             return f"Process exited with code {finish.returncode}"
 
         return f"STDOUT: {finish.stdout}", f"STDERR: {finish.stderr}"
