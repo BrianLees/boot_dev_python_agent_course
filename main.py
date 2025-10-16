@@ -69,6 +69,7 @@ When a user asks a question or makes a request, make a function call plan. You c
 All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons. When in doubt of which directory to search, use the current directory \".\"
 """
 
+    # user_prompt = "explain how the calculator renders the result to the console"
     user_prompt = ""
     available_functions = types.Tool(
         function_declarations=[
@@ -93,31 +94,40 @@ All paths you provide should be relative to the working directory. You do not ne
     messages = [types.Content(
         role="user", parts=[types.Part(text=user_prompt)])]
 
-    try:
-        response = client.models.generate_content(
-            model=model,
-            contents=messages,
-            config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt))
-    except Exception as e:
-        raise Exception(f"Failed calling the model with {e}")
+    for i in range(0, 20):
+        print(f"Starting iteration {i}")
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=messages,
+                config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt))
+            if not response.function_calls:
+                print(f"Final Response: {response.text}")
+                break
+        except Exception as e:
+            raise Exception(f"Failed calling the model with {e}")
 
-    if response.function_calls is not None:
-        for function_call in response.function_calls:
-            print(f"Verbosity: {verbose}")
-            tool_response = call_function(function_call, verbose=verbose)
+        for candidate in response.candidates:
+            messages.append(candidate.content)
 
-            if tool_response.parts[0].function_response.response:
-                print(
-                    f"-> {tool_response.parts[0].function_response.response}")
-            else:
-                raise Exception("Bad tool response")
-    print(response.text)
+        if response.function_calls is not None:
+            for function_call in response.function_calls:
+                tool_response = call_function(function_call, verbose=verbose)
+                messages.append(types.Content(
+                    parts=tool_response.parts, role="user"))
 
-    if verbose:
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-        print(
-            f"Response tokens: {response.usage_metadata.candidates_token_count}")
+                if not tool_response.parts[0].function_response.response:
+                    raise Exception("Bad tool response")
+                # else:
+                #     print(
+                #         f"-> {tool_response.parts[0].function_response.response}")
+
+        if verbose:
+            print(f"User prompt: {user_prompt}")
+            print(
+                f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
+            print(
+                f"Response tokens: {response.usage_metadata.candidates_token_count}")
 
 
 if __name__ == "__main__":
