@@ -1,5 +1,6 @@
 import os
 from functions.config import FILE_SIZE_SEND_LIMIT
+from google.genai import types
 
 
 def get_file_content(working_directory, file_path):
@@ -21,6 +22,20 @@ def get_file_content(working_directory, file_path):
     except Exception as e:
         return f"Error: '{e}'"
 
+
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Read the contents of the file",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The file to pull content from, relative to the working directory.",
+            ),
+        },
+    ),
+)
 
 if __name__ == "__main__":
     print(get_file_content("calculator", "lorem.txt"))

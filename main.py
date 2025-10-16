@@ -3,15 +3,81 @@ import sys
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from functions.get_files_info import schema_get_files_info, get_files_info
+from functions.get_file_content import schema_get_file_content, get_file_content
+from functions.run_python_file import schema_run_python_file, run_python_file
+from functions.write_file import schema_write_file, write_file
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
 
 
+def call_function(function_call_part, verbose=False):
+    available_functions = {
+        "run_python_file": run_python_file,
+        "get_files_info": get_files_info,
+        "get_file_content": get_file_content,
+        "write_file": write_file
+    }
+    function_name = function_call_part.name
+    args_to_use = function_call_part.args.copy()
+    args_to_use["working_directory"] = './calculator'
+    if verbose:
+        print(
+            f"Calling function: {function_name}({args_to_use})")
+    else:
+        print(f" - Calling function: {function_name}")
+
+    try:
+        function_to_call = available_functions.get(function_name)
+        tool_response = function_to_call(**args_to_use)
+
+        return types.Content(
+            role="tool",
+            parts=[
+                types.Part.from_function_response(
+                    name=function_name,
+                    response={"result": tool_response},
+                )
+            ],
+        )
+    except Exception:
+        return types.Content(
+            role="tool",
+            parts=[
+                types.Part.from_function_response(
+                    name=function_name,
+                    response={"error": f"Unknown function: {function_name}"}
+                )
+            ],
+        )
+
+
 def main():
     args = sys.argv[1:]
     verbose = "--verbose" in args
+    system_prompt = """
+You are a helpful AI coding agent.
+
+When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
+
+- List files and directories
+- Read file contents
+- Execute Python files with optional arguments (if none are passed, call without dont' prompt for more)
+- Write or overwrite files
+
+All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons. When in doubt of which directory to search, use the current directory \".\"
+"""
+
     user_prompt = ""
+    available_functions = types.Tool(
+        function_declarations=[
+            schema_get_files_info,
+            schema_get_file_content,
+            schema_run_python_file,
+            schema_write_file,
+        ]
+    )
 
     for user_input in args:
         if not user_input.startswith("--"):
@@ -22,12 +88,29 @@ def main():
         sys.exit(1)
 
     client = genai.Client(api_key=api_key)
-   #  model = "gemini-2.0-flash-001"
-    model = "gemini-2.0-flash-lite"
+    model = "gemini-2.0-flash-001"
+    # model = "gemini-2.0-flash-lite"
     messages = [types.Content(
         role="user", parts=[types.Part(text=user_prompt)])]
 
-    response = client.models.generate_content(model=model, contents=messages)
+    try:
+        response = client.models.generate_content(
+            model=model,
+            contents=messages,
+            config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt))
+    except Exception as e:
+        raise Exception(f"Failed calling the model with {e}")
+
+    if response.function_calls is not None:
+        for function_call in response.function_calls:
+            print(f"Verbosity: {verbose}")
+            tool_response = call_function(function_call, verbose=verbose)
+
+            if tool_response.parts[0].function_response.response:
+                print(
+                    f"-> {tool_response.parts[0].function_response.response}")
+            else:
+                raise Exception("Bad tool response")
     print(response.text)
 
     if verbose:

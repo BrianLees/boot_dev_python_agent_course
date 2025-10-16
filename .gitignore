@@ -12,3 +12,4 @@ wheels/
 .env
 output/
 *.txt
+calculator/README.md
