@@ -57,6 +57,12 @@ def main():
     args = sys.argv[1:]
     verbose = "--verbose" in args
     system_prompt = """
+The main task of this system is to run the file main.py with a math problem.
+For example: main.py "3 + 4" should then return a dictionary with a "result" of 7
+
+The pkg directory holds the code that actually makes the calculator function. 
+If you encounter a bug, look at the existing files before trying to add new files.
+
 You are a helpful AI coding agent.
 
 When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
